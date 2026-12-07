@@ -1,0 +1,34 @@
+direct_connect Pre-Check Package License (Non-Commercial Evaluation Only)
+
+Copyright (c) 2026 direct-connect-lab. All Rights Reserved.
+
+1. Permitted Use / 許可される利用
+   - You may freely view, download, clone, evaluate with AI assistants, and
+     execute `scripts/check_environment.py` solely for pre-purchase technical
+     evaluation and personal, non-commercial research.
+   - 購入前の技術評価および個人・非商用の研究検討目的に限り、本パッケージの
+     閲覧・ダウンロード・クローン・AI による内容確認・`scripts/check_environment.py`
+     の実行を無償で許可します。
+
+2. Prohibited Use / 禁止事項
+   - Commercial use as-is, or incorporation into any commercial product, paid
+     service, SaaS, or commercial offering is strictly prohibited without prior
+     written consent from the copyright holder.
+     （本パッケージそのままの商用利用、および商用製品・有料サービス・SaaS 等
+     への組み込み・転用は、権利者の事前の書面による許可なく禁止します。）
+   - Redistribution, resale, sublicensing, or republishing of this package in
+     whole or in part (other than sharing the official GitHub repository link)
+     is prohibited without prior written permission.
+     （公式 GitHub リポジトリ URL の紹介を除く、本パッケージ全体または一部の
+     無断再配布・転売・サブライセンス・再公開を禁止します。）
+
+3. Disclaimer & No Support / 免責・無保証・ノーサポート
+   - THIS PACKAGE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+     OR IMPLIED, AND WITHOUT ANY INDIVIDUAL TECHNICAL SUPPORT OR MAINTENANCE.
+     NOTHING IN THIS PACKAGE CONSTITUTES INVESTMENT ADVICE OR A GUARANTEE OF
+     PROFIT OR FUTURE COMPATIBILITY.
+   - INTENDED EXCLUSIVELY FOR SOFTWARE DEVELOPERS AND TECHNICAL RESEARCHERS; NOT A CONSUMER (B2C) PRODUCT AND NOT INTENDED FOR CONSUMERS IN THE EU/EEA.
+   - 本パッケージは現状有姿（AS-IS）・無保証で提供され、販売元・権利者による
+     個別サポート・質問対応・環境構築支援・個別保守は一切行いません（ノーサポート）。
+     投資助言、収益保証、または将来のサードパーティ仕様変更への稼働保証は一切
+     行いません。本パッケージはソフトウェア開発者・技術研究者向けであり、一般消費者（B2C）および EU/EEA 域内の一般消費者への提供を目的としたものではありません。

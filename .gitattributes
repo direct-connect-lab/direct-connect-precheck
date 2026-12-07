@@ -1,0 +1,30 @@
+* text=auto
+
+# Preserve exact bytes (BOM/CRLF if any) for learned_opcodes.json to keep SHA256 parity
+test_vectors/learned_opcodes.json -text
+
+# Cross-platform LF normalization for source, config, and docs
+*.rs text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+*.py text eol=lf
+*.cs text eol=lf
+*.csproj text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.h text eol=lf
+*.mq5 text eol=lf
+*.sh text eol=lf
+.editorconfig text eol=lf
+.gitattributes text eol=lf
+
+# Windows PowerShell scripts
+*.ps1 text eol=crlf
+
+# Binary artifacts
+*.dll binary
+*.dylib binary
+*.so binary
+*.exe binary
+*.png binary
+*.zip binary
