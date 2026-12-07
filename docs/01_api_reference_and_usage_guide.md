@@ -109,14 +109,29 @@
 
 ## 5. ストラテジ層インターフェース（`direct-connect-strategy`）
 
-研究パッケージには **研究用ストラテジサンプル 3 本**（`SampleSmaCrossSlot`, `SampleBarLoggerSlot`, `SampleBatchLifecycleSlot`）と汎用マルチスロット基盤が収録されています（商用アルファ戦略は非同梱）。特に `SampleBatchLifecycleSlot` は、第 3 層 `StrategySlot` から **複数ペア両建て `PlaceMarketOrderBatch` ➔ `ModifyPositionsSlTpBatch`（SL/TP 一括移動）➔ `CloseAllPositionsWithCloseBy`（`CloseBy` 一括相殺）➔ `on_exec_feedback` 受信** を行う実装例として機能し、`direct-connect-cli --run-sample` は下表の全 13 アクションを完全配線しています。
+研究パッケージには **研究用ストラテジサンプル 3 本**（`SampleSmaCrossSlot`, `SampleBarLoggerSlot`, `SampleBatchLifecycleSlot`）と汎用マルチスロット基盤が収録されています（商用アルファ戦略は非同梱）。特に `SampleBatchLifecycleSlot` は、第 3 層 `StrategySlot` から **複数ペア両建て `PlaceMarketOrderBatch` ➔ `ModifyPositionsSlTpBatch`（SL/TP 一括移動）➔ `CloseAllPositionsWithCloseBy`（`CloseBy` 一括相殺）➔ `on_exec_feedback` 受信** を行う実装例として機能し、`direct-connect-cli --run-sample` は下表の全 13 アクションに完全対応（実装・接続済み）しています。
 
 - **中核トレイト・ディスパッチャ**: `StrategySlot`, `MultiSlotDispatcher`, `TickInput`, `SymbolBrokerSpec`, `lots_to_mt5_raw`, `normalize_order_volume`, `validate_broker_spec`, `classify_cancel_outcome`, `sort_slot_actions_by_priority`（`Exit` > `Cancel` > `Entry/Modify`）
-- **単発 vs 明示バッチアクション (`SlotOrderAction` — `--run-sample` 全 13 種配線済み)**:
-  - 単発 (9 種): `PlaceMarketOrder`, `PlaceLimitOrder`, `ModifyPositionSlTp`, `ModifyLimitOrder`, `CancelPendingOrder`, `CancelAllPendingOrders`, `CloseSinglePosition`, `CloseByPair`, `CloseAllPositionsWithCloseBy`
-  - バッチ (4 種・明示指定時のみ 1-RTT 実行): `PlaceMarketOrderBatch`, `PlaceLimitOrderBatch`, `ModifyPositionsSlTpBatch`, `ModifyLimitOrdersBatch`
-  - 実行ポリシー: `BatchExecutionMode`（`AsyncPipeline` / `SequentialSync`）× `BasketFailurePolicy`（`BestEffort` / `RollbackOnPartialFill`）
-  - フィードバック (`on_exec_feedback`): `SlotExecFeedback::{MarketOrderBatchResult, LimitOrderBatchResult, ModifyPositionsSlTpBatchResult, ModifyLimitOrdersBatchResult}` が `BatchLegOutcome`（`BatchLegExecStatus`: `Filled`, `Placed`, `Modified`, `Rejected`, `PreCheckBlocked`, `SkippedAfterPriorFailure`, `TimedOutAmbiguous`）および `RollbackReport` を返却
+- **単発 vs 明示バッチアクション (`SlotOrderAction` — `--run-sample` 全 13 種実装・接続済み)**:
+
+| 区分 | アクション名 (`SlotOrderAction`) | 優先度 | 役割・挙動 |
+| :--- | :--- | :---: | :--- |
+| **単発 (9 種)** | `PlaceMarketOrder` | `Entry/Modify` | 単一の成行注文（Buy / Sell、SL/TP 指定可）を送信 |
+| **単発 (9 種)** | `PlaceLimitOrder` | `Entry/Modify` | 単一の指値注文（Buy Limit / Sell Limit、SL/TP 指定可）を配置 |
+| **単発 (9 種)** | `ModifyPositionSlTp` | `Entry/Modify` | 指定チケットの保有ポジションの SL/TP を変更 |
+| **単発 (9 種)** | `ModifyLimitOrder` | `Entry/Modify` | 指定チケットの待機指値注文の価格・SL/TP を変更 |
+| **単発 (9 種)** | `CancelPendingOrder` | `Cancel` | 指定チケットの待機注文 1 件を取消 |
+| **単発 (9 種)** | `CancelAllPendingOrders` | `Cancel` | 対象銘柄の待機注文をすべて取消 |
+| **単発 (9 種)** | `CloseSinglePosition` | `Exit` | 指定チケットの保有ポジション 1 件を成行決済 |
+| **単発 (9 種)** | `CloseByPair` | `Exit` | 指定した Buy / Sell チケット 1 ペアを両建て相殺（`CloseBy`）決済 |
+| **単発 (9 種)** | `CloseAllPositionsWithCloseBy` | `Exit` | 対象銘柄の全建玉を両建て相殺優先（`CloseBy` 非対応銘柄は個別成行決済へ自動切替）＋残余一括決済 |
+| **明示バッチ (4 種・1-RTT)** | `PlaceMarketOrderBatch` | `Entry/Modify` | 複数レグの成行バスケット注文（Buy/Sell 混在可）を 1-RTT 一括発注（`exec_mode` / `failure_policy` 指定可） |
+| **明示バッチ (4 種・1-RTT)** | `PlaceLimitOrderBatch` | `Entry/Modify` | 複数レグの指値バスケット注文を 1-RTT 一括配置（`exec_mode` / `failure_policy` 指定可） |
+| **明示バッチ (4 種・1-RTT)** | `ModifyPositionsSlTpBatch` | `Entry/Modify` | 複数保有ポジションの SL/TP を 1-RTT 一括変更（`exec_mode` 指定可） |
+| **明示バッチ (4 種・1-RTT)** | `ModifyLimitOrdersBatch` | `Entry/Modify` | 複数待機指値注文の価格・SL/TP を 1-RTT 一括変更（`exec_mode` 指定可） |
+
+- **実行ポリシー**: `BatchExecutionMode`（`AsyncPipeline` / `SequentialSync`）× `BasketFailurePolicy`（`BestEffort` / `RollbackOnPartialFill`）
+- **フィードバック (`on_exec_feedback`)**: `SlotExecFeedback::{MarketOrderBatchResult, LimitOrderBatchResult, ModifyPositionsSlTpBatchResult, ModifyLimitOrdersBatchResult}` が `BatchLegOutcome`（`BatchLegExecStatus`: `Filled`, `Placed`, `Modified`, `Rejected`, `PreCheckBlocked`, `SkippedAfterPriorFailure`, `TimedOutAmbiguous`）および `RollbackReport` を返却
 
 ### 5.1 導入後 CLI 実行モード一覧（`direct-connect-cli`）
 
