@@ -3,7 +3,7 @@
 ## 1. Purpose & Authorized Scope
 This pre-check package provides documentation, compatibility summaries, a reference C-ABI header, and an environment checker for evaluating a self-contained, pure-Rust MT5 direct-connect foundation designed exclusively for:
 - **Protocol interoperability research & clean-room technical evaluation**
-- **Deterministic offline vector verification** (bundled in the full research package for cryptography, compression, frame reassembly, login arithmetic VM, command codecs, and OTP verification)
+- **Deterministic offline vector verification** (bundled in the full research package for cryptography, compression, frame reassembly, login arithmetic VM, command codecs, OTP verification, and extended order-signing verification)
 - **Authorized demo-server connectivity verification** using user-supplied demo credentials
 
 ## 2. Clean-Room Declaration
