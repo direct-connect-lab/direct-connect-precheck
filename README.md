@@ -2,7 +2,7 @@
 
 > **位置づけ**: 本パッケージは、導入前に **「研究用としての前提条件」「対応範囲とメンテナンス境界」「ご自身の PC / VPS 環境が適合するか」** を AI と一緒に事前確認するための評価用パッケージです（本体ソースコード・暗号/VM テストベクタ・独自戦略は含まれません）。
 
-> **English Overview**: This repository is the free pre-purchase evaluation kit for **`direct_connect`** (`v1.1.0`) — a clean-room, pure-Rust MT5 terminalless protocol research core (non-commercial research / demo-only / no proprietary trading strategies or core source code included / no vendor support). `v1.1.0` supports latest-build HMAC-SHA256 extended order signing (with legacy fallback), expanded 7-category synthetic test vectors, and verified Android Studio emulator E2E via Android NDK JNI (`arm64-v8a`/`x86_64`; Android app/JNI not bundled). Intended exclusively for software developers and technical researchers; not a consumer (B2C) product and not intended for consumers in the EU/EEA.
+> **English Overview**: This repository is the free pre-purchase evaluation kit for **`direct_connect`** (`v1.1.0`) — a clean-room, pure-Rust MT5 terminalless protocol research core (non-commercial research / demo-only / no proprietary trading strategies or core source code included / no vendor support). `v1.1.0` supports latest-build extended order signing (with legacy fallback), expanded 7-category synthetic test vectors, and verified Android Studio emulator E2E via Android NDK JNI (`arm64-v8a`/`x86_64`; Android app/JNI not bundled). Intended exclusively for software developers and technical researchers; not a consumer (B2C) product and not intended for consumers in the EU/EEA.
 > Detailed documentation is maintained in Japanese (Single Source of Truth), but international developers can open this folder in any AI IDE (**Antigravity IDE**, **Claude Code**, **Cursor**, **VSCode + Copilot**, **Codex**, etc.) and ask: *"Explain this repository in English and run `scripts/check_environment.py`"*.
 > Full research source package (`direct_connect_research`, one-time purchase, limited-lot release — see sales page for current price and availability): `https://ec.jpyc-service.com/shops/kagen`
 
@@ -30,7 +30,7 @@ scripts/check_environment.py を実行して、私の環境が導入条件を満
 
 1. **現在の確認済みサーバー仕様・ビルドにのみ対応しています**
    - 詳細は [COMPATIBILITY_MATRIX.md](COMPATIBILITY_MATRIX.md) を参照してください。
-   - **`v1.1.0` 更新点**: 最新確認済みサーバービルド向けの標準拡張注文署名（HMAC-SHA256 ベース）主経路＆従来互換フォールバック両対応、合成テストベクタ全 7 カテゴリ拡充、および Android NDK JNI（`arm64-v8a` / `x86_64`）による Android Studio エミュレータ E2E 検証済み（※Android アプリ／JNI ブリッジ自体は非同梱）。
+   - **`v1.1.0` 更新点**: 最新確認済みサーバービルド向けの標準拡張注文署名主経路＆従来互換フォールバック両対応、合成テストベクタ全 7 カテゴリ拡充、および Android NDK JNI（`arm64-v8a` / `x86_64`）による Android Studio エミュレータ E2E 検証済み（※Android アプリ／JNI ブリッジ自体は非同梱）。
 2. **将来の仕様変更時は「解析して追従する」前提です**
    - ログイン手順の変更、新規 TLV タグの追加、暗号層等の変更、あるいはログイン時の算術 VM 命令コード（`Tag **` / `Tag **`）に未知パターンが出現した場合、コアは誤認証や口座ロックを防ぐため **Fail-Closed で即停止** します。
    - その場合は **ローカル環境の公式端末（デモ口座・プロキシ設定 OFF）の通信を管理者権限ターミナルでの OS パッシブキャプチャ（`pktmon` 等を第一推奨。現行の新しい `terminal64` ビルドでは SOCKS5 プロキシ方式でキャプチャできない／停滞するケースが多いため、最初からプロキシ方式は試さない）でゼロフック観測し、同梱の解析手順書（導入後パッケージ収録）に沿って AI と共同で解析・ルール追加を行う運用** が前提となります。
