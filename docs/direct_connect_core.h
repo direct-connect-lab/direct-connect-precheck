@@ -337,6 +337,242 @@ int32_t direct_connect_calc_required_margin(
     double *out_margin
 );
 
+/* Extended ABI v1 Structures (Backward-Compatible Additions) */
+
+typedef struct FfiSymbolInfo {
+    uint32_t abi_version;
+    uint32_t struct_size;
+    uint32_t symbol_id;
+    int32_t digits;
+    int32_t has_filling_mode;
+    uint32_t filling_mode;
+    int32_t has_order_mode;
+    uint32_t order_mode;
+    double point;
+    double contract_size;
+    uint8_t name[64];
+    uint8_t group[128];
+    uint8_t base_currency[32];
+    uint8_t description[128];
+} FfiSymbolInfo;
+
+typedef struct FfiHistoryBar {
+    uint32_t abi_version;
+    uint32_t struct_size;
+    int64_t open_time_sec;
+    double open;
+    double high;
+    double low;
+    double close;
+    uint64_t tick_volume;
+    uint64_t real_volume;
+    int32_t spread;
+    uint32_t _pad0;
+} FfiHistoryBar;
+
+typedef struct FfiDealHistoryRecord {
+    uint32_t abi_version;
+    uint32_t struct_size;
+    uint64_t ticket_number;
+    uint64_t order_ticket;
+    uint64_t position_ticket;
+    uint64_t login;
+    uint64_t volume;
+    uint64_t expert_id;
+    int64_t open_time_sec;
+    int64_t history_time_sec;
+    double open_price;
+    double price;
+    double stop_loss;
+    double take_profit;
+    double profit;
+    double commission;
+    double fee;
+    double swap;
+    double contract_size;
+    int32_t deal_type;
+    int32_t direction;
+    int32_t digits;
+    uint32_t _pad0;
+    uint8_t symbol[64];
+    uint8_t comment[128];
+} FfiDealHistoryRecord;
+
+typedef struct FfiCloseOrderRequest {
+    uint32_t abi_version;
+    uint32_t struct_size;
+    uint64_t ticket;
+    uint64_t volume;
+    int32_t open_order_type;
+    int32_t digits;
+    uint32_t deviation;
+    int32_t has_fill_policy;
+    uint32_t fill_policy;
+    uint32_t _pad0;
+    uint8_t symbol[64];
+} FfiCloseOrderRequest;
+
+typedef struct FfiBatchLegResult {
+    uint32_t abi_version;
+    uint32_t struct_size;
+    uint64_t ticket;
+    uint64_t pair_ticket;
+    uint32_t request_id;
+    uint32_t ret_code;
+    int32_t timed_out;
+    int32_t ok;
+    double fill_price;
+    int32_t has_fill_ms;
+    int32_t has_echo_ms;
+    int32_t has_lp_hold_ms;
+    uint32_t _pad0;
+    double fill_ms;
+    double echo_ms;
+    double lp_hold_ms;
+} FfiBatchLegResult;
+
+typedef struct FfiBatchSummary {
+    uint32_t abi_version;
+    uint32_t struct_size;
+    uint64_t total;
+    uint64_t ok_count;
+    uint64_t err_count;
+    uint64_t remaining_count;
+    double batch_submit_ms;
+    int32_t has_first_fill_ms;
+    int32_t has_total_flush_ms;
+    double first_fill_ms;
+    double total_flush_ms;
+    double elapsed_ms;
+} FfiBatchSummary;
+
+typedef struct FfiReconnectPolicy {
+    uint32_t abi_version;
+    uint32_t struct_size;
+    uint64_t max_attempts;
+    uint64_t initial_backoff_ms;
+    uint64_t max_backoff_ms;
+    int32_t resubscribe_on_reconnect;
+    uint32_t _pad0;
+} FfiReconnectPolicy;
+
+typedef struct FfiSupervisorStats {
+    uint32_t abi_version;
+    uint32_t struct_size;
+    int32_t running;
+    uint32_t _pad0;
+    uint64_t reconnect_attempts;
+    uint64_t reconnect_successes;
+    uint64_t reconcile_diffs;
+    uint8_t last_disconnect_reason[256];
+} FfiSupervisorStats;
+
+/* Extended ABI v1 Client Functions (Backward-Compatible Additions) */
+
+/* Symbol Master */
+int32_t direct_connect_client_get_symbols_count(
+    const Mt5ClientHandle *handle,
+    size_t *out_count
+);
+int32_t direct_connect_client_get_symbols(
+    const Mt5ClientHandle *handle,
+    FfiSymbolInfo *out_symbols,
+    size_t capacity,
+    size_t *out_count
+);
+int32_t direct_connect_client_get_symbol_info(
+    const Mt5ClientHandle *handle,
+    const char *symbol_utf8,
+    FfiSymbolInfo *out_info
+);
+
+/* Multi-Symbol Subscribe and Floating Profit Refresh */
+int32_t direct_connect_client_subscribe_many(
+    Mt5ClientHandle *handle,
+    const char *const *symbols,
+    size_t count,
+    int32_t ignore_not_exist
+);
+int32_t direct_connect_client_update_profits(
+    const Mt5ClientHandle *handle,
+    const FfiQuote *quote_opt
+);
+
+/* M1 Quote History (2-step fetch + copy cache) */
+int32_t direct_connect_client_fetch_quote_history_m1_range(
+    Mt5ClientHandle *handle,
+    const char *symbol_utf8,
+    int64_t from_utc_sec,
+    int64_t to_utc_sec,
+    uint64_t timeout_ms,
+    size_t *out_count
+);
+int32_t direct_connect_client_copy_last_quote_history(
+    const Mt5ClientHandle *handle,
+    FfiHistoryBar *out_bars,
+    size_t capacity,
+    size_t *out_count
+);
+
+/* Executed Deal History (2-step fetch + copy cache) */
+int32_t direct_connect_client_fetch_deal_history(
+    Mt5ClientHandle *handle,
+    int64_t from_sec,
+    int64_t to_sec,
+    uint64_t timeout_ms,
+    size_t *out_count
+);
+int32_t direct_connect_client_copy_last_deal_history(
+    const Mt5ClientHandle *handle,
+    FfiDealHistoryRecord *out_deals,
+    size_t capacity,
+    size_t *out_count
+);
+
+/* 1-RTT Batch Execution */
+int32_t direct_connect_client_send_order_batch(
+    Mt5ClientHandle *handle,
+    const FfiSendOrderRequest *reqs,
+    size_t count,
+    uint64_t timeout_ms,
+    FfiBatchSummary *out_summary,
+    FfiBatchLegResult *out_legs,
+    size_t legs_capacity,
+    size_t *out_legs_count
+);
+int32_t direct_connect_client_close_order_batch(
+    Mt5ClientHandle *handle,
+    const FfiCloseOrderRequest *reqs,
+    size_t count,
+    uint64_t timeout_ms,
+    FfiBatchSummary *out_summary,
+    FfiBatchLegResult *out_legs,
+    size_t legs_capacity,
+    size_t *out_legs_count
+);
+int32_t direct_connect_client_close_all_with_closeby(
+    Mt5ClientHandle *handle,
+    const char *symbol_utf8,
+    int32_t has_magic,
+    uint32_t magic,
+    uint64_t timeout_ms,
+    uint32_t close_deviation,
+    int32_t has_fill_policy,
+    uint32_t fill_policy,
+    FfiBatchSummary *out_summary
+);
+
+/* Background Reconnect / Health Supervisor */
+int32_t direct_connect_client_start_supervisor(
+    Mt5ClientHandle *handle,
+    const FfiReconnectPolicy *policy
+);
+int32_t direct_connect_client_stop_supervisor(Mt5ClientHandle *handle);
+int32_t direct_connect_client_get_supervisor_stats(
+    const Mt5ClientHandle *handle,
+    FfiSupervisorStats *out_stats
+);
+
 #ifdef __cplusplus
 }
 #endif

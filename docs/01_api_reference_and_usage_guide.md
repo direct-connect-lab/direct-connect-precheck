@@ -9,7 +9,8 @@
 | 利用形態 | 対象パッケージ / クレート | 安全性・並列モデル | 用途と特徴 |
 | :--- | :--- | :--- | :--- |
 | **Pure Rust 直接利用** | `direct-connect-client`, `-calc`, `-strategy`, `-proto` | `#![forbid(unsafe_code)]` / Tokio 非同期 | **全機能利用可能**（1-RTT 非同期バッチ、履歴・過去足ダウンロード、ストリームイベント購読、`StrategySlot` 統合） |
-| **C-ABI 共有ライブラリ** | `direct-connect-ffi` (`direct_connect_core.h`) | 全境界 `std::panic::catch_unwind` ＋ ABI v1 サイズ検査 | `.NET` / Python / C / C++ / Go 等向け同期ブリッジ（主要接続・発注・口座照会・基本計算・Demo 検査を公開） |
+| **C-ABI 共有ライブラリ** | `direct-connect-ffi` (`direct_connect_core.h`) | 全境界 `std::panic::catch_unwind` ＋ ABI v1 サイズ検査 | `.NET` / Python / C / C++ / Go 等向け同期ブリッジ（接続・発注・口座照会・銘柄マスタ・複数購読・履歴取得・1-RTT バッチ・Supervisor・基本計算・Demo 検査を公開） |
+| **Python 標準アダプタ** | `direct_connect_adapter.py`（購入後研究パッケージ同梱） | 標準ライブラリ `ctypes` のみ（外部依存ゼロ） | `MetaTrader5` ライクな高水準 API＋M1 リサンプル（`M1`〜`D1`）＋起動時構造体レイアウト検査 |
 | **C# (.NET 9) ラッパ** | `DirectConnectCore.cs` (`DirectConnect.Mt5.Native`) | `DirectConnectClient` (`IDisposable`) + `DirectConnectException` | `direct_connect_core` DLL を型安全にラップ（P/Invoke＋自動ライブラリ解決） |
 
 ---
@@ -23,17 +24,17 @@
 | **生成・設定参照・OTP 投入** | `Mt5Client::new(ConnectConfig)`<br>`config(&self) -> &ConnectConfig`<br>`set_otp(&self, otp: Option<String>)` | `direct_connect_client_create`<br>`direct_connect_client_destroy`<br>`direct_connect_client_set_otp` | `new DirectConnectClient(ConnectOptions)`<br>`Dispose()`<br>*(Native `set_otp` で OTP 供給可)* | `ConnectConfig.otp_code` / `set_otp` はワンショット消費。`NULL`/空文字で消去、`None`/クリアで取消 |
 | **標準接続・切断** | `connect(&self) -> Result<LoginResult, ClientError>`<br>`disconnect(&self)` | `direct_connect_client_connect`<br>`direct_connect_client_disconnect` | `Connect()`<br>`Disconnect()` | ハンドシェイク -> 認証(+OTP) -> 算術 VM 確認 -> セッション暗号確立 -> ログイン確定（リダイレクト最大 5 回追従）。切断は冪等 |
 | **再接続・最速ノード選定** | `connect_fastest(&self, endpoints)`<br>`connect_with_retry(&self, &ReconnectPolicy)`<br>`connect_with_retry_reconciled(&self, &ReconnectPolicy)` | **非公開**（Rust 専用） | **非公開** | `probe_endpoints_tcp_hello` 等で到達 RTT を計測し最速へ接続、または指数バックオフ再接続＋建玉差異 `ReconcileReport` 返却 |
-| **常駐監視スーパーバイザ** | `spawn_supervisor(&self, ReconnectPolicy) -> SessionSupervisor`<br>`SessionSupervisor::{stats(), stop()}` | **非公開**（Rust 専用） | **非公開** | RX 無通信監視・自動再接続ループをバックグラウンド管理（OTP 再接続時は Fail-Closed 停止） |
+| **常駐監視スーパーバイザ** | `spawn_supervisor(&self, ReconnectPolicy) -> SessionSupervisor`<br>`SessionSupervisor::{stats(), stop()}` | `direct_connect_client_start_supervisor`<br>`direct_connect_client_stop_supervisor`<br>`direct_connect_client_get_supervisor_stats` | **非公開** | RX 無通信監視・自動再接続ループをバックグラウンド管理（OTP 再接続時は Fail-Closed 停止）。Python アダプタからも制御可 |
 | **独立ヘルパー関数** | `probe_endpoints_tcp_hello`, `plan_flush_legs`, `env_metadata_from_host`, `classify_account_trade_mode` | `classify_account_trade_mode` は `_get_account_trade_mode` 経由で利用可 | `GetAccountTradeMode()` / `IsDemoAccount()` 経由で利用可 | 接続前レイテンシ計測・両建て相殺ペア計画・ホスト環境メタデータ生成・Fail-Closed 口座種別分類 |
 
 ### ② 相場購読・気配値・過去足／約定履歴
 
 | 機能カテゴリ | Rust (`Mt5Client`) | C-ABI (`direct_connect_core.h`) | C# (`DirectConnectClient`) | 説明・挙動 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Tick 購読・解除** | `subscribe(symbol)` / `subscribe_many(symbols, ignore_not_exist)`<br>`unsubscribe(symbol)` / `unsubscribe_many(symbols)`<br>`is_subscribed(symbol)` / `subscriptions()` | `direct_connect_client_subscribe`<br>`direct_connect_client_unsubscribe` | `Subscribe(symbol)`<br>`Unsubscribe(symbol)` | `cmd=****/****` による購読管理。Rust 側は未存在銘柄を許容する `subscribe_many` あり |
-| **気配値取得・損益再計算** | `get_quote(symbol) -> Option<Mt5Quote>`<br>`get_quote_async(symbol, timeout_ms, not_older_ms)`<br>`update_profits(quote: Option<&Mt5Quote>)` | `direct_connect_client_get_quote`<br>`direct_connect_client_get_quote_async` | `GetQuote(symbol)`<br>`GetQuoteAsync(symbol, timeoutMs, notOlderMs)` | `get_quote` は最新キャッシュを即時返却。`get_quote_async` は鮮度条件 `not_older_ms` 付き待機 |
-| **M1 過去足履歴 (`cmd=****`)** | `download_quote_history_month`<br>`download_quote_history_today`<br>`download_quote_history_m1_range`<br>`download_quote_history_m1_range_with_today_flag` | **非公開**（Rust 専用） | **非公開** | M1 過去バー取得（月単位 / 当日差分）。当日未確定空応答も正常処理 |
-| **注文／約定履歴 (`cmd=****`)** | `download_order_history(from_sec, to_sec, timeout_ms)`<br>`download_pending_order_history(from_sec, to_sec, timeout_ms)` | **非公開**（Rust 専用） | **非公開** | 約定履歴 / 待機注文履歴を取得 |
+| **Tick 購読・解除** | `subscribe(symbol)` / `subscribe_many(symbols, ignore_not_exist)`<br>`unsubscribe(symbol)` / `unsubscribe_many(symbols)`<br>`is_subscribed(symbol)` / `subscriptions()` | `direct_connect_client_subscribe`<br>`direct_connect_client_unsubscribe`<br>`direct_connect_client_subscribe_many` | `Subscribe(symbol)`<br>`Unsubscribe(symbol)` | `cmd=****/****` による購読管理。`subscribe_many` は未存在銘柄許容フラグ付きで一括購読可能 |
+| **気配値取得・損益再計算** | `get_quote(symbol) -> Option<Mt5Quote>`<br>`get_quote_async(symbol, timeout_ms, not_older_ms)`<br>`update_profits(quote: Option<&Mt5Quote>)` | `direct_connect_client_get_quote`<br>`direct_connect_client_get_quote_async`<br>`direct_connect_client_update_profits` | `GetQuote(symbol)`<br>`GetQuoteAsync(symbol, timeoutMs, notOlderMs)` | `get_quote` は最新キャッシュを即時返却。`get_quote_async` は鮮度条件 `not_older_ms` 付き待機 |
+| **M1 過去足履歴 (`cmd=****`)** | `download_quote_history_month`<br>`download_quote_history_today`<br>`download_quote_history_m1_range`<br>`download_quote_history_m1_range_with_today_flag` | `direct_connect_client_fetch_quote_history_m1_range`<br>`direct_connect_client_copy_last_quote_history` | **非公開** | M1 過去バー取得（月単位 / 当日差分）。C-ABI は 2 段階 fetch+copy キャッシュで返却（Python アダプタで `M1`〜`D1` リサンプル可） |
+| **注文／約定履歴 (`cmd=****`)** | `download_order_history(from_sec, to_sec, timeout_ms)`<br>`download_pending_order_history(from_sec, to_sec, timeout_ms)` | `direct_connect_client_fetch_deal_history`<br>`direct_connect_client_copy_last_deal_history` | **非公開** | 約定履歴 / 待機注文履歴を取得。C-ABI は約定ディール履歴を 2 段階 fetch+copy キャッシュで公開 |
 
 ### ③ 単発注文・計測付き単発・低層非同期送出
 
@@ -58,7 +59,7 @@
 | **`close_by_batch_async`** | `reqs: &[CloseByRequest], timeout_ms: u64` | 複数ペアの両建て相殺決済を 1-RTT 一括実行 |
 | **`close_all_with_closeby_async`**<br>**`close_all_with_closeby_async_with_deviation`**<br>**`close_all_with_closeby_async_with_options`** | `symbol, magic_filter, total_timeout_ms` (+ `close_deviation_pts`, `fill_policy`) | `symbol_allows_close_by(symbol)` が `true` の場合は `plan_flush_legs` で両建て相殺 (`CloseBy`) を優先＋残余ネットを `close_batch_async` で一括決済。ブローカー側で `CloseBy` 無効の銘柄では自動的に個別 `MarketClose` 1-RTT 決済へ切替 |
 
-> **C-ABI 注記**: 上記 ④ バッチ API 群は現在 `direct-connect-client`（Rust）専用であり、`direct_connect_core.h` へは非公開です。外部言語からバッチ機能を使う場合は薄い `extern "C"` ラッパを追加してください。
+> **C-ABI 拡張注記**: `send_order_batch_async` / `close_batch_async` / `close_all_with_closeby_async_with_options` は、ABI v1 後方互換拡張として `direct_connect_client_send_order_batch` / `direct_connect_client_close_order_batch` / `direct_connect_client_close_all_with_closeby` で C-ABI へ公開済みです。`send_pending_batch_async` / `modify_batch_async` / `cancel_batch_async` / `close_by_batch_async` 単体は引き続き `direct-connect-client`（Rust）専用です。
 
 ---
 
@@ -72,7 +73,7 @@
 | **Demo-Only 属性検査**<br>*(`ACCOUNT_TRADE_MODE_DEMO` 相当)* | **`account_trade_mode() -> Mt5AccountTradeMode`**<br>**`is_demo_account() -> bool`** | **`direct_connect_client_get_account_trade_mode`** (`0=Demo, 1=Real, -1=Unknown`)<br>**`direct_connect_client_is_demo_account`** (`1` / `0`) | **`GetAccountTradeMode()`**<br>**`IsDemoAccount()`** | **3 重 Demo-Only ガードの中核**。`server_name` とサーバー通知の口座属性グループ（`group`）双方で検証（Fail-Closed） |
 | **口座サマリー・証拠金** | `account()`, `account_method()`, `account_currency()`, `account_company_name()`, `account_currency_digits()`, `account_profit()`, `account_margin()`, `account_equity()`, `account_free_margin()`, `margin_level()`, `is_trade_allowed()`, `account_summary()` | `direct_connect_client_get_account_summary` -> `FfiAccountSummary` | `GetAccountSummary()` -> `AccountSnapshot` | C-ABI 呼び出し時に最新レートで含み損益を自動再計算 |
 | **建玉・待機注文一覧** | `orders()`, `get_opened_orders()`, `get_opened_order(ticket)` | `direct_connect_client_get_opened_orders_count`<br>`direct_connect_client_get_opened_orders` -> `FfiOrderInfo[]` | `GetOpenedOrders()` -> `OrderSnapshot[]` | Ticket 昇順で取得（`get_opened_order` 単一検索は Rust 専用） |
-| **銘柄マスタ** | `symbols()`, `resolve_symbol_digits(symbol)`, `resolve_symbol_fill_policy(symbol)`, `symbol_allows_close_by(symbol)` | `FfiLoginResult.symbol_count` のみ（全銘柄配列は非公開） | `LoginInfo.SymbolCount` | 銘柄仕様（`digits`, `point`, `contract_size`, `filling_mode`, `order_mode` 等）の参照は Rust 側を利用 |
+| **銘柄マスタ** | `symbols()`, `resolve_symbol_digits(symbol)`, `resolve_symbol_fill_policy(symbol)`, `symbol_allows_close_by(symbol)` | `direct_connect_client_get_symbols_count`<br>`direct_connect_client_get_symbols`<br>`direct_connect_client_get_symbol_info` | `LoginInfo.SymbolCount` | 銘柄仕様（`digits`, `point`, `contract_size`, `filling_mode`, `order_mode` 等）を C-ABI / Python アダプタからも参照可能 |
 | **回線・RX 診断カウンタ** | `keepalive_pings_sent()`, `server_pings_replied()`, `tick_frames_received()`, `last_tick_time_ms()`, `last_rx_age_ms()` | **非公開**（Rust 専用） | **非公開** | Keepalive 疎通・Tick 無通信監視用メトリクス |
 
 ### 3.2 非同期イベント（`client.subscribe_events()` → `tokio::sync::broadcast::Receiver<ClientEvent>`）
